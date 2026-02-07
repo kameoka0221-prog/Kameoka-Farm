@@ -1,0 +1,634 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { 
+  Menu, X, ShoppingCart, Wind, Thermometer, Droplets, Sun, 
+  ChevronRight, ArrowRight, Info, Plus, Minus, Send, 
+  Globe, ShieldCheck, Activity, Trees
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+// --- Constants & Translations ---
+const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'orchard-vital-d2c';
+const API_KEY = ""; // Provided by environment
+
+const TRANSLATIONS = {
+  ja: {
+    heroTitle: "夜間回復、生命の静寂。",
+    heroSub: "ゼロクロスを終えた果実が語る、真実の履歴。",
+    shopNow: "果実を手に取る",
+    learnMore: "哲学を知る",
+    dashboard: "圃場リアルタイムデータ",
+    products: "果実の処方",
+    aiAdvisor: "AI ケア・アドバイザー",
+    aiPlaceholder: "今の体調や気分を教えてください...",
+    cart: "カート",
+    checkout: "決済へ進む",
+    brix: "糖度",
+    acidity: "酸度",
+    size: "サイズ",
+    origin: "ロット番号",
+    addCart: "カートに追加",
+    narrative: "私たちの栽培は、単なる農業ではなく『情報の製造』です。土壌のマイクロバイオームから、果実が夜間に呼吸を整えるゼロクロス現象まで。すべての生命活動をデータとして、そして味覚としてお届けします。",
+    temp: "気温",
+    humidity: "湿度",
+    wind: "風向",
+    rain: "雨量"
+  },
+  en: {
+    heroTitle: "Nocturnal Recovery, Silence of Life.",
+    heroSub: "The true history told by fruits after the Zero-Cross.",
+    shopNow: "Shop Collection",
+    learnMore: "Our Philosophy",
+    dashboard: "Field Real-time Data",
+    products: "Fruit Prescriptions",
+    aiAdvisor: "AI Care Advisor",
+    aiPlaceholder: "Tell us about your condition...",
+    cart: "Cart",
+    checkout: "Checkout",
+    brix: "Brix",
+    acidity: "Acidity",
+    size: "Size",
+    origin: "Lot No.",
+    addCart: "Add to Cart",
+    narrative: "Our cultivation is more than agriculture; it is 'Manufacturing of Information.' From soil microbiomes to the Zero-Cross phenomenon where fruits recover at night. We deliver all biological activities as data and taste.",
+    temp: "Temp",
+    humidity: "Humidity",
+    wind: "Wind",
+    rain: "Rain"
+  },
+  zh: {
+    heroTitle: "夜间恢复，生命的静谧。",
+    heroSub: "经历“零交叉”后的果实，讲述生命的真实履历。",
+    shopNow: "选购果实",
+    learnMore: "了解哲学",
+    dashboard: "果园实时数据",
+    products: "果实处方",
+    aiAdvisor: "AI 健康顾问",
+    aiPlaceholder: "请告诉我们您现在的身体状况...",
+    cart: "购物车",
+    checkout: "去结算",
+    brix: "糖度",
+    acidity: "酸度",
+    size: "规格",
+    origin: "批次号",
+    addCart: "加入购物车",
+    narrative: "我们的栽培不仅仅是农业，而是“信息的制造”。从土壤微生物群落到果实在夜间调整呼吸的“零交叉”现象。我们将所有的生命活动转化为数据与美味呈献给您。",
+    temp: "气温",
+    humidity: "湿度",
+    wind: "风向",
+    rain: "降雨量"
+  },
+  ko: {
+    heroTitle: "야간 회복, 생명의 정적.",
+    heroSub: "제로크로스를 마친 과실이 전하는 진실된 이력.",
+    shopNow: "과실 구매하기",
+    learnMore: "철학 보기",
+    dashboard: "농장 실시간 데이터",
+    products: "과실 처방",
+    aiAdvisor: "AI 케어 어드바이저",
+    aiPlaceholder: "현재 컨디션이나 기분을 알려주세요...",
+    cart: "장바구니",
+    checkout: "결제하기",
+    brix: "당도",
+    acidity: "산도",
+    size: "사이즈",
+    origin: "로트 번호",
+    addCart: "장바구니 담기",
+    narrative: "우리의 재배는 단순한 농업이 아닌 '정보의 제조업'입니다. 토양 마이크로바이옴부터 과실이 야간에 호흡을 가다듬는 제로크로스 현상까지. 모든 생명 활동을 데이터와 미각으로 전달합니다.",
+    temp: "기온",
+    humidity: "습도",
+    wind: "풍향",
+    rain: "강우량"
+  }
+};
+
+const PRODUCTS = [
+  { id: 1, name: "温州ミカン (Unshu Mikan)", type: "Mikan", brix: 12.5, acidity: 0.8, sizes: ["S", "M", "L"], price: 3200, lot: "ORC-2024-001", color: "#F97316" },
+  { id: 2, name: "八朔 (Hassaku)", type: "Hassaku", brix: 10.2, acidity: 1.2, sizes: ["M", "L"], price: 4500, lot: "ORC-2024-005", color: "#FACC15" },
+  { id: 3, name: "不知火 (Shiranui)", type: "Shiranui", brix: 14.8, acidity: 1.0, sizes: ["M", "L", "2L"], price: 5800, lot: "ORC-2024-009", color: "#EA580C" }
+];
+
+// --- Components ---
+
+const Navbar = ({ lang, setLang, cartCount, setIsCartOpen }) => {
+  const [isScrolled, setIsScrolled] = useState(false);
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 50);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  return (
+    <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${isScrolled ? 'bg-white/80 backdrop-blur-md py-4 shadow-sm' : 'bg-transparent py-6'}`}>
+      <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-[#064E3B] rounded-full flex items-center justify-center">
+            <Trees className="text-white w-5 h-5" />
+          </div>
+          <span className={`text-xl font-light tracking-widest ${isScrolled ? 'text-black' : 'text-white'}`}>VITAL ORCHARD</span>
+        </div>
+        
+        <div className="flex items-center gap-6">
+          <div className="hidden md:flex items-center gap-4 text-xs font-medium tracking-tighter">
+            {['ja', 'en', 'zh', 'ko'].map((l) => (
+              <button 
+                key={l} 
+                onClick={() => setLang(l)}
+                className={`uppercase ${lang === l ? (isScrolled ? 'text-[#064E3B]' : 'text-orange-400') : (isScrolled ? 'text-gray-400' : 'text-white/60')}`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => setIsCartOpen(true)} className="relative p-2">
+            <ShoppingCart className={isScrolled ? 'text-black' : 'text-white'} size={24} />
+            {cartCount > 0 && (
+              <span className="absolute top-0 right-0 bg-[#F97316] text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
+                {cartCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+    </nav>
+  );
+};
+
+const Dashboard = ({ t }) => {
+  // 内部状態は数値として保持し、レンダリング時にフォーマットする
+  const [data, setData] = useState({ temp: 18.4, hum: 62, wind: 'North 2m/s', rain: 0 });
+  
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setData(prev => {
+        // prev.temp が文字列の場合に備えて parseFloat を使用
+        const currentTemp = typeof prev.temp === 'string' ? parseFloat(prev.temp) : prev.temp;
+        return {
+          ...prev,
+          temp: currentTemp + (Math.random() - 0.5) * 0.2,
+          hum: Math.floor(prev.hum + (Math.random() - 0.5) * 2)
+        };
+      });
+    }, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="bg-white/5 backdrop-blur-xl border border-white/10 p-6 rounded-2xl">
+      <div className="flex items-center gap-2 mb-6 border-b border-white/10 pb-2">
+        <Activity className="text-[#F97316] w-4 h-4" />
+        <h3 className="text-xs uppercase tracking-widest text-white/80">{t.dashboard}</h3>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-white/40 text-[10px] uppercase tracking-tighter">
+            <Thermometer size={14} /> {t.temp}
+          </div>
+          {/* 表示時にのみ toFixed を適用 */}
+          <span className="text-2xl font-light text-white">{(typeof data.temp === 'number' ? data.temp : parseFloat(data.temp)).toFixed(1)}°C</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-white/40 text-[10px] uppercase tracking-tighter">
+            <Droplets size={14} /> {t.humidity}
+          </div>
+          <span className="text-2xl font-light text-white">{data.hum}%</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-white/40 text-[10px] uppercase tracking-tighter">
+            <Wind size={14} /> {t.wind}
+          </div>
+          <span className="text-2xl font-light text-white">{data.wind}</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-white/40 text-[10px] uppercase tracking-tighter">
+            <Sun size={14} /> {t.rain}
+          </div>
+          <span className="text-2xl font-light text-white">{data.rain} mm</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ProductCard = ({ product, t, onAddToCart }) => {
+  return (
+    <motion.div 
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      className="group bg-white rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-700"
+    >
+      <div className="aspect-[4/5] bg-gray-50 relative overflow-hidden flex items-center justify-center p-12">
+        {/* Abstract Fruit Representation */}
+        <div 
+          className="w-48 h-48 rounded-full blur-3xl opacity-30 group-hover:scale-125 transition-transform duration-1000"
+          style={{ backgroundColor: product.color }}
+        />
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+           <span className="text-6xl group-hover:scale-110 transition-transform duration-700">
+             {product.type === 'Mikan' ? '🍊' : product.type === 'Hassaku' ? '🍋' : '🍊'}
+           </span>
+        </div>
+        <div className="absolute top-6 left-6">
+          <span className="text-[10px] tracking-widest text-gray-400 uppercase font-mono">{String(product.lot)}</span>
+        </div>
+      </div>
+      
+      <div className="p-8">
+        <div className="flex justify-between items-start mb-4">
+          <div>
+            <h3 className="text-xl font-light mb-1">{String(product.name)}</h3>
+            <p className="text-xs text-gray-400 tracking-wide uppercase">{String(product.type)}</p>
+          </div>
+          <span className="text-lg font-medium">¥{product.price.toLocaleString()}</span>
+        </div>
+        
+        <div className="grid grid-cols-2 gap-4 py-4 border-y border-gray-100 mb-6">
+          <div className="flex flex-col">
+            <span className="text-[10px] text-gray-400 uppercase tracking-tighter">{t.brix}</span>
+            <span className="text-sm font-semibold text-[#064E3B]">{product.brix}°</span>
+          </div>
+          <div className="flex flex-col">
+            <span className="text-[10px] text-gray-400 uppercase tracking-tighter">{t.acidity}</span>
+            <span className="text-sm font-semibold text-[#064E3B]">{product.acidity}%</span>
+          </div>
+        </div>
+
+        <button 
+          onClick={() => onAddToCart(product)}
+          className="w-full py-4 bg-[#064E3B] text-white rounded-xl text-sm tracking-widest overflow-hidden relative group"
+        >
+          <span className="relative z-10">{t.addCart}</span>
+          <div className="absolute inset-0 bg-[#F97316] translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+        </button>
+      </div>
+    </motion.div>
+  );
+};
+
+const AICareChat = ({ lang, t }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState([
+    { role: 'assistant', text: "こんにちは。VITAL ORCHARDのAIケア・アドバイザーです。今のあなたに最適な果実をご提案します。体調やお悩みをお聞かせください。" }
+  ]);
+  const [input, setInput] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [messages]);
+
+  const handleSend = async () => {
+    if (!input.trim()) return;
+    const userMsg = input;
+    setInput("");
+    setMessages(prev => [...prev, { role: 'user', text: userMsg }]);
+    setIsTyping(true);
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${API_KEY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `You are a high-end fruit farm advisor. Language: ${lang}. Based on the user's condition "${userMsg}", suggest which of our fruits (Mikan: Sweet/balanced, Hassaku: Bitter/refreshing, Shiranui: High sugar/rich) is best. Keep it professional, empathetic, and concise.` }] }]
+        })
+      });
+      const data = await response.json();
+      const botText = data.candidates?.[0]?.content?.parts?.[0]?.text || "申し訳ございません。適切な回答を生成できませんでした。";
+      setMessages(prev => [...prev, { role: 'assistant', text: String(botText) }]);
+    } catch (error) {
+      setMessages(prev => [...prev, { role: 'assistant', text: "接続エラーが発生しました。しばらくしてから再度お試しください。" }]);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  return (
+    <div className="fixed bottom-8 right-8 z-[100]">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            className="w-80 md:w-96 h-[500px] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col border border-gray-100 mb-6"
+          >
+            <div className="bg-[#064E3B] p-6 text-white flex justify-between items-center">
+              <div>
+                <h4 className="text-sm font-light tracking-widest">{t.aiAdvisor}</h4>
+                <div className="flex items-center gap-1.5 mt-1">
+                  <div className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
+                  <span className="text-[10px] text-white/60 uppercase tracking-tighter">Live Support</span>
+                </div>
+              </div>
+              <button onClick={() => setIsOpen(false)}><X size={20} /></button>
+            </div>
+            
+            <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-4 bg-gray-50/50">
+              {messages.map((m, i) => (
+                <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[85%] p-4 rounded-2xl text-xs leading-relaxed ${m.role === 'user' ? 'bg-[#F97316] text-white' : 'bg-white text-gray-700 shadow-sm border border-gray-100'}`}>
+                    {String(m.text)}
+                  </div>
+                </div>
+              ))}
+              {isTyping && <div className="text-[10px] text-gray-400 animate-pulse uppercase tracking-widest">Analysis in progress...</div>}
+            </div>
+
+            <div className="p-4 bg-white border-t border-gray-100 flex gap-2">
+              <input 
+                type="text" 
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                placeholder={t.aiPlaceholder}
+                className="flex-1 bg-gray-50 border-none rounded-xl px-4 py-3 text-xs focus:ring-1 focus:ring-[#064E3B]"
+              />
+              <button 
+                onClick={handleSend}
+                className="bg-[#064E3B] text-white p-3 rounded-xl hover:bg-[#065F46] transition-colors"
+              >
+                <Send size={18} />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <button 
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-16 h-16 bg-[#064E3B] text-white rounded-full flex items-center justify-center shadow-xl hover:scale-110 transition-transform"
+      >
+        <Activity size={28} />
+      </button>
+    </div>
+  );
+};
+
+const CartSidebar = ({ isOpen, setIsOpen, cart, setCart, t }) => {
+  const total = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+
+  const updateQty = (id, delta) => {
+    setCart(prev => prev.map(item => item.id === id ? { ...item, quantity: Math.max(1, item.quantity + delta) } : item));
+  };
+
+  const removeItem = (id) => {
+    setCart(prev => prev.filter(item => item.id !== id));
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          <motion.div 
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setIsOpen(false)}
+            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[200]" 
+          />
+          <motion.div 
+            initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+            className="fixed right-0 top-0 h-full w-full max-w-md bg-white z-[210] shadow-2xl flex flex-col"
+          >
+            <div className="p-8 border-b border-gray-100 flex justify-between items-center">
+              <h2 className="text-xl font-light tracking-widest uppercase">{t.cart}</h2>
+              <button onClick={() => setIsOpen(false)} className="p-2 hover:bg-gray-100 rounded-full"><X size={24}/></button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-8 space-y-8">
+              {cart.length === 0 ? (
+                <div className="text-center text-gray-400 py-12 italic">Your cart is empty.</div>
+              ) : (
+                cart.map(item => (
+                  <div key={item.id} className="flex gap-4">
+                    <div className="w-20 h-20 bg-gray-50 rounded-xl flex items-center justify-center text-2xl">
+                       {item.type === 'Mikan' ? '🍊' : '🍋'}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex justify-between items-start">
+                        <h4 className="text-sm font-medium">{item.name}</h4>
+                        <button onClick={() => removeItem(item.id)} className="text-gray-300 hover:text-red-500"><X size={14}/></button>
+                      </div>
+                      <p className="text-xs text-gray-400 mt-1 uppercase tracking-tighter">¥{item.price.toLocaleString()}</p>
+                      <div className="flex items-center gap-4 mt-4">
+                        <div className="flex items-center gap-2 border border-gray-200 rounded-lg p-1">
+                          <button onClick={() => updateQty(item.id, -1)} className="p-1 hover:bg-gray-50"><Minus size={12}/></button>
+                          <span className="text-xs w-6 text-center">{item.quantity}</span>
+                          <button onClick={() => updateQty(item.id, 1)} className="p-1 hover:bg-gray-50"><Plus size={12}/></button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="p-8 bg-gray-50 space-y-6">
+              <div className="flex justify-between items-center text-lg">
+                <span className="font-light tracking-widest uppercase text-xs">Total</span>
+                <span className="font-medium text-[#064E3B]">¥{total.toLocaleString()}</span>
+              </div>
+              <button 
+                disabled={cart.length === 0}
+                className="w-full py-5 bg-[#064E3B] text-white rounded-2xl text-xs tracking-[0.2em] font-medium uppercase shadow-lg shadow-[#064E3B]/20 disabled:opacity-50"
+              >
+                {t.checkout}
+              </button>
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+};
+
+// --- Main App ---
+
+export default function App() {
+  const [lang, setLang] = useState('ja');
+  const t = TRANSLATIONS[lang] || TRANSLATIONS.ja;
+  const [cart, setCart] = useState([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  const addToCart = (product) => {
+    setCart(prev => {
+      const existing = prev.find(p => p.id === product.id);
+      if (existing) {
+        return prev.map(p => p.id === product.id ? { ...p, quantity: p.quantity + 1 } : p);
+      }
+      return [...prev, { ...product, quantity: 1 }];
+    });
+    setIsCartOpen(true);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FDFCFB] text-[#111] font-sans selection:bg-[#F97316]/30">
+      <Navbar lang={lang} setLang={setLang} cartCount={cart.reduce((a, b) => a + b.quantity, 0)} setIsCartOpen={setIsCartOpen} />
+      
+      {/* Hero Section */}
+      <section className="relative h-screen flex items-center justify-center overflow-hidden bg-[#064E3B]">
+        {/* Animated Background Layers */}
+        <div className="absolute inset-0 opacity-40">
+           <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-white/20 blur-[120px] rounded-full animate-pulse" />
+           <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-[#F97316]/20 blur-[150px] rounded-full" />
+        </div>
+        
+        <div className="relative z-10 max-w-5xl mx-auto px-6 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: 0.2 }}
+          >
+            <span className="text-orange-400 text-xs tracking-[0.4em] uppercase font-medium mb-6 block">
+              Sustainability & Technology
+            </span>
+            <h1 className="text-5xl md:text-8xl font-light text-white tracking-tight leading-tight mb-8">
+              {t.heroTitle}
+            </h1>
+            <p className="text-lg md:text-2xl text-white/60 font-light max-w-2xl mx-auto mb-12 leading-relaxed">
+              {t.heroSub}
+            </p>
+            <div className="flex flex-col md:flex-row items-center justify-center gap-6">
+              <button 
+                onClick={() => document.getElementById('shop').scrollIntoView({ behavior: 'smooth' })}
+                className="px-10 py-5 bg-[#F97316] text-white rounded-full text-sm tracking-widest flex items-center gap-3 group transition-all"
+              >
+                {t.shopNow} <ArrowRight size={18} className="group-hover:translate-x-2 transition-transform" />
+              </button>
+              <button className="px-10 py-5 border border-white/20 text-white rounded-full text-sm tracking-widest hover:bg-white/10 transition-all">
+                {t.learnMore}
+              </button>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Floating Dashboard Widget */}
+        <motion.div 
+          initial={{ opacity: 0, x: 50 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 1, delay: 0.8 }}
+          className="absolute bottom-12 right-6 md:right-12 hidden md:block"
+        >
+          <Dashboard t={t} />
+        </motion.div>
+      </section>
+
+      {/* Narrative Section */}
+      <section className="py-32 px-6 overflow-hidden">
+        <div className="max-w-7xl mx-auto grid md:grid-cols-2 gap-24 items-center">
+          <motion.div 
+            initial={{ opacity: 0, x: -30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            className="relative"
+          >
+            <div className="aspect-square bg-gray-100 rounded-3xl overflow-hidden shadow-2xl">
+               {/* Placeholder for Narrative Image */}
+               <div className="w-full h-full bg-gradient-to-br from-[#064E3B] to-[#042F24] flex items-center justify-center">
+                  <Trees className="text-white/20 w-32 h-32" />
+               </div>
+            </div>
+            <div className="absolute -bottom-10 -right-10 w-48 h-48 bg-orange-50 rounded-full border border-orange-100 flex items-center justify-center text-center p-6 backdrop-blur-md">
+               <span className="text-[10px] uppercase tracking-widest text-[#F97316] font-bold">100% Traceable<br/>Energy Recovery</span>
+            </div>
+          </motion.div>
+          
+          <div className="space-y-8">
+            <span className="text-[10px] uppercase tracking-[0.4em] text-gray-400 font-bold block">Philosophy</span>
+            <h2 className="text-4xl md:text-5xl font-light leading-snug">
+              「情報の製造業」としての<br/>次世代農業。
+            </h2>
+            <p className="text-gray-500 leading-loose font-light text-lg">
+              {t.narrative}
+            </p>
+            <div className="flex items-center gap-8 pt-6">
+               <div className="flex flex-col gap-1">
+                 <span className="text-3xl font-light text-[#064E3B]">0.0%</span>
+                 <span className="text-[10px] text-gray-400 uppercase tracking-tighter">Chemical Residue</span>
+               </div>
+               <div className="flex flex-col gap-1">
+                 <span className="text-3xl font-light text-[#064E3B]">100%</span>
+                 <span className="text-[10px] text-gray-400 uppercase tracking-tighter">Solar Powered</span>
+               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* EC Section */}
+      <section id="shop" className="py-32 bg-[#F9FAFB] px-6">
+        <div className="max-w-7xl mx-auto">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-20 gap-8">
+            <div className="space-y-4">
+              <span className="text-[10px] uppercase tracking-[0.4em] text-gray-400 font-bold block">Collection 2024</span>
+              <h2 className="text-4xl font-light">{t.products}</h2>
+            </div>
+            <div className="flex items-center gap-4 text-xs font-medium text-gray-400">
+               <span className="text-[#064E3B] underline underline-offset-8">All Products</span>
+               <span className="hover:text-black cursor-pointer">Mikan</span>
+               <span className="hover:text-black cursor-pointer">Hassaku</span>
+               <span className="hover:text-black cursor-pointer">Shiranui</span>
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-10">
+            {PRODUCTS.map(product => (
+              <ProductCard key={product.id} product={product} t={t} onAddToCart={addToCart} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-white py-24 px-6 border-t border-gray-100">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start gap-16">
+          <div className="max-w-xs">
+            <div className="flex items-center gap-2 mb-6">
+               <div className="w-6 h-6 bg-[#064E3B] rounded-full" />
+               <span className="text-lg font-light tracking-widest uppercase">VITAL ORCHARD</span>
+            </div>
+            <p className="text-xs text-gray-400 leading-relaxed font-light">
+              日本から世界へ。生命力溢れる果実と、その背景にある「データ」を届ける。
+              持続可能な循環型農業の、新たな基準。
+            </p>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-12 md:gap-24">
+            <div className="space-y-4">
+              <h5 className="text-[10px] uppercase tracking-widest font-bold text-gray-400">Shop</h5>
+              <ul className="text-xs space-y-2 font-light">
+                <li className="hover:text-[#F97316] cursor-pointer">Unshu Mikan</li>
+                <li className="hover:text-[#F97316] cursor-pointer">Hassaku</li>
+                <li className="hover:text-[#F97316] cursor-pointer">Shiranui</li>
+              </ul>
+            </div>
+            <div className="space-y-4">
+              <h5 className="text-[10px] uppercase tracking-widest font-bold text-gray-400">About</h5>
+              <ul className="text-xs space-y-2 font-light">
+                <li className="hover:text-[#F97316] cursor-pointer">Philosophy</li>
+                <li className="hover:text-[#F97316] cursor-pointer">Process</li>
+                <li className="hover:text-[#F97316] cursor-pointer">Contact</li>
+              </ul>
+            </div>
+            <div className="space-y-4">
+              <h5 className="text-[10px] uppercase tracking-widest font-bold text-gray-400">Trust</h5>
+              <div className="flex items-center gap-2 text-xs font-light">
+                <ShieldCheck className="text-green-600" size={16} />
+                <span>Verified Traceability</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-light">
+                <Globe className="text-blue-500" size={16} />
+                <span>Global Standards</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="max-w-7xl mx-auto mt-24 pt-8 border-t border-gray-50 text-[10px] text-gray-300 uppercase tracking-widest text-center md:text-left">
+          © 2024 VITAL ORCHARD. All rights reserved. Built with Integrity.
+        </div>
+      </footer>
+
+      <CartSidebar isOpen={isCartOpen} setIsOpen={setIsCartOpen} cart={cart} setCart={setCart} t={t} />
+      <AICareChat lang={lang} t={t} />
+    </div>
+  );
+}
